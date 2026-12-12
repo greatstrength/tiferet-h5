@@ -7,21 +7,21 @@
 
 Most applications that keep structured data end up with a file for every concern. A catalog's labels live in one place, its items in another, its measurements in a third, and each has its own layout and its own idea of what "missing" means. Time passes. A column is added and the older files quietly disagree with what the application expects. Rows are deleted and the file stays just as large. A file that is not there yet is an error in one place and an empty answer in another. Nobody can say whether a file still has the shape the application believes it has.
 
-The H5 domain takes the opposite bet. Everything the application keeps lives in one archive, laid out as a tree of named places. Every place has an address. A place can hold a few small facts about itself, a table of typed records, or a block of numbers, and it can hold other places beneath it. The shape of every table is declared once, stated in terms people can read, and can be checked against what is actually stored. The archive is made for large, long-lived, typed data, and it is read the way scientists and analysts read it: by address, by range, by condition, and in a steady stream when it is too big to hold at once.
+The H5 domain takes the opposite bet. Everything the application keeps lives in one archive, laid out as a tree of named places. Every place has an address. A place can hold a few small facts about itself, a table of typed records, or an array of numbers, file bytes, or long text, and it can hold other places beneath it. A typed record may also be kept as a group of its own, with its facts on the group and its longer or nested parts beneath it, when that serves it better than a row in a table. The shape of every table is declared once, stated in terms people can read, and can be checked against what is actually stored. The archive is made for large, long-lived, typed data, and it is read the way scientists and analysts read it: by address, by range, by condition, and in a steady stream when it is too big to hold at once.
 
 ## What this domain makes real
 
-**The archive is a place where typed data lives at an address, is written once and read many ways, and stays honest about its own shape.** It holds groups of places, tables of typed records, blocks of numbers, and small named facts attached to any place. It reads whole tables, ranges of records, or only the records that meet a condition, and it can hand records back one at a time. It can speed up a condition with an index, shrink data with compression, and give back unused space by compaction. It can say whether a table still has the shape that was declared for it. It treats a missing archive, a missing place, and an empty table as three different things, and says so plainly. Today it can add records and remove them, and set facts on a place, but it cannot yet remove a place or a fact, change a block of numbers, or edit records where they stand; doing all of these is intended.
+**The archive is a place where typed data lives at an address, is written once and read many ways, and stays honest about its own shape.** It holds groups of places, tables of typed records, arrays of numbers, file bytes, and long text, and small named facts attached to any place. It reads whole tables, ranges of records, or only the records that meet a condition, and it can hand records back one at a time. It can speed up a condition with an index, shrink data with compression, and give back unused space by compaction. It can say whether a table still has the shape that was declared for it. It treats a missing archive, a missing place, and an empty table as three different things, and says so plainly. Today it can add records and remove them, and set facts on a place, but it cannot yet remove a place or a fact, change an array, or edit records where they stand; doing all of these is intended.
 
 ## What we get for it
 
 ### Data that has an address
 
-Every place in the archive is reached by a path such as /features/calc/steps. A group of places, the facts about it, and the tables beneath it are all found the same way, so what is true of finding one is true of finding any. It is intended that asking for a group, a table, or a block of numbers also checks what kind of place is at that address, and refuses when the place there is of another kind.
+Every place in the archive is reached by a path such as /features/calc/steps. A group of places, the facts about it, and the tables beneath it are all found the same way, so what is true of finding one is true of finding any. It is intended that asking for a group, a table, or an array also checks what kind of place is at that address, and refuses when the place there is of another kind.
 
 ### Records that stay typed
 
-A table declares its columns once: each has a name and a kind, such as text of a fixed width, a whole number, a decimal number, or a yes or no. Records written to it are held to those kinds, and records read from it come back as ordinary values, not as storage artifacts.
+A table declares its columns once: each has a name and a kind, such as text of a fixed width, a whole number, a decimal number, or a yes or no. Records written to it are held to those kinds, and records read from it come back as ordinary values, not as storage artifacts. A typed record is not always best kept as a row. When a record carries its own facts alongside parts that are variable in length, optional, or nested, it may instead be kept as a group of its own, with its fields as the group's facts and those parts as places beneath it. Long text is one such part: kept in an array beneath the group, it is stored at its own length and does not force needless padding into a fixed-width column across every row of a table, including the rows of records that never use that field, even though space for the column would otherwise be allocated for every row.
 
 ### Reading only what is needed
 
@@ -37,7 +37,7 @@ An archive that has not been created yet, a place that does not exist, and a tab
 
 ### Archives that stay compact
 
-Compression is chosen when a table or block of numbers is created. Deleting records leaves the archive as large as it was, so compaction rewrites it with only what is alive, and may change compression in the same pass. Today compaction can discard the archive when it was opened for writing fresh. It is intended that compaction never discards the archive, whatever mode it was opened in.
+Compression is chosen when a table or an array is created. Deleting records leaves the archive as large as it was, so compaction rewrites it with only what is alive, and may change compression in the same pass. Today compaction can discard the archive when it was opened for writing fresh. It is intended that compaction never discards the archive, whatever mode it was opened in.
 
 ### Failures that say what happened
 
@@ -49,7 +49,7 @@ Everything the archive does follows one path:
 
 > **Place** the data at an address -> **declare its shape** -> **record** it -> **read** it back by address, range, or condition -> **keep** it compact and honest.
 
-One idea holds the rest together: the path is the unit of address. Facts, tables, blocks of numbers, shape stamps, and indexes all attach to a place, so what is true for one place is true for every place at every depth. What varies from application to application is the layout of the places and the shape of the records kept in them. What varies from reader to reader is how much is read and by which condition. The addressing, the typing, the checking, and the keeping are built once and work the same way everywhere.
+One idea holds the rest together: the path is the unit of address. Facts, tables, arrays, shape stamps, and indexes all attach to a place, so what is true for one place is true for every place at every depth. What varies from application to application is the layout of the places and the shape of the records kept in them. What varies from reader to reader is how much is read and by which condition. The addressing, the typing, the checking, and the keeping are built once and work the same way everywhere.
 
 ## What it deliberately does not do
 

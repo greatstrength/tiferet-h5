@@ -19,12 +19,12 @@ It has one shape:
 
 > **Place** - **Shape** - **Record** - **Read** - **Keep**
 
-Data is placed at an address in a tree of named places. A table at that address is given a declared shape. Records and facts are written to it. They are read back by address, range, or condition, one at a time or all at once. The archive is then kept compact and honest through indexes, compression, compaction, and shape checks. Throughout, the place, identified by its path, is the unit that carries facts, tables, blocks of numbers, shape stamps, and indexes.
+Data is placed at an address in a tree of named places. A table at that address is given a declared shape. Records and facts are written to it, and a typed record may instead be kept as a group of its own. They are read back by address, range, or condition, one at a time or all at once. The archive is then kept compact and honest through indexes, compression, compaction, and shape checks. Throughout, the place, identified by its path, is the unit that carries facts, tables, arrays, shape stamps, and indexes.
 
 The domain has four axes of variation:
 
 1. **Layout of the places** - which groups an application creates, how deep they go, and what each one holds. The domain provides the kinds of place. The application provides the layout.
-2. **Shape of the records** - the columns of each table, their names, and their kinds. The domain provides the kinds of column. The application provides the columns.
+2. **Shape of the records** - whether a typed record is kept as a row of a table or as a group of its own, and, for a table, the columns, their names, and their kinds. The domain provides the two homes and the kinds of column. The application provides the choice of home and the columns.
 3. **Lens of reading** - everything, a range of records, the records that meet a condition, or a steady stream of either, with or without an index behind the condition.
 4. **Economy of storage** - whether data is compressed, whether indexes are kept, and when the archive is compacted.
 
@@ -40,23 +40,27 @@ Everything else, such as addressing, writing records, recording facts, honoring 
 
 **Path** - the address of a place, written as names joined by slashes from the root, such as /features/calc/steps.
 
-**Group** - a place that holds other places. A group is the only kind of place that can have places beneath it.
+**Group** - a place that holds other places. A group is the only kind of place that can have places beneath it. A group may also be the home of one typed record, which keeps the record's fields as the group's own facts and may keep its longer, optional, or nested parts as places beneath it.
 
-**Table** - a place that holds an ordered run of records, each with the same columns.
+**Table** - a place that holds an ordered run of table records, each with the same columns.
 
 **Column** - a named, typed slot in every record of a table. A column has a name and a kind, may have a default, and may have an explicit position. **Intended:** a column of any kind may also be declared optional, meaning that a record may leave its value unrecorded.
 
 **Column kind** - the kind of value a column holds: text of a fixed width, a whole number, a decimal number, or a yes or no.
 
-**Record** - one row of a table: one value for each column. Records keep the order in which they were added.
+**Record** - one typed thing kept in the archive, made of named, typed fields. A record may be kept as a table record or as a group-backed record, whichever the situation calls for.
 
-**Array** - a place that holds a block of numbers laid out in one or more dimensions, written whole when it is created.
+**Table record** - a record kept as one row of a table: one value for each column. Table records keep the order in which they were added.
+
+**Group-backed record** - a record kept as a group of its own. Its fields are kept as the group's own facts, and any part that is variable in length, optional, or made of child records is kept as a place beneath the group, such as an array or a table. It is found by the path of its group.
+
+**Array** - a place that holds one sequence, written whole when it is created: a sequence of numbers laid out in one or more dimensions, the byte contents of a file, or variable-length long text.
 
 **Attribute** - a small named fact attached to any place, such as a version label or a name. An attribute has one value, which is text, a number, or a yes or no.
 
 **Place facts** - all the attributes of one place, read or written together as a single description of that place.
 
-**Record collection** - the records of one table, read or written together as a single description of a set of things.
+**Record collection** - the table records of one table, read or written together as a single description of a set of things.
 
 **Declared shape** - the columns and kinds an application says a table should have. It is written once and is the standard against which a stored table is judged.
 
@@ -68,11 +72,11 @@ Everything else, such as addressing, writing records, recording facts, honoring 
 
 **Shape stamp** - a short, derived fingerprint of a declared shape, kept as an attribute on the table's own place. Two identical declared shapes always give the same stamp. Any change to a column's name, kind, or text width changes it.
 
-**Condition** - a statement about the values in a column, such as a price above ten, used to choose which records are read or removed.
+**Condition** - a statement about the values in a column, such as a price above ten, used to choose which table records are read or removed.
 
 **Range** - a stretch of a table's records by position, from a start to a stop.
 
-**Stream** - reading records one at a time, in order, without holding the whole result at once.
+**Stream** - reading table records one at a time, in order, without holding the whole result at once.
 
 **Index** - a fully sorted lookup kept for one column so that conditions on that column are answered without scanning the whole table.
 
@@ -96,7 +100,7 @@ Everything else, such as addressing, writing records, recording facts, honoring 
 
 ## 4. What the domain reads and operates on
 
-**The data.** Records, facts, and blocks of numbers that an application wants to keep: items in a catalog, steps in a feature, readings from an instrument. The domain reads them as typed values at addresses and never needs to know what they mean.
+**The data.** Records, facts, sequences of numbers, the byte contents of files, and long text that an application wants to keep: items in a catalog, steps in a feature, readings from an instrument, a stored file, a long description. The domain reads them as typed values at addresses and never needs to know what they mean.
 
 **The layout.** The application's own choice of groups and paths is read as the vocabulary against which everything is placed and found. Whatever a path names must exist before it is asked for, or be created along with the thing placed there.
 
@@ -104,7 +108,7 @@ Everything else, such as addressing, writing records, recording facts, honoring 
 
 **The questions.** A read is a path, and optionally a range or a condition. A removal is a path and a condition. A shape check is a path and a declared shape.
 
-**The conventions that give the domain its leverage.** A concept that needs both facts about itself and a collection of child records keeps its facts on a group and its records in a table beneath that group. Paths run from the root and nest in a way that reads like an outline of the application's concepts. A shape stamp sits on the table it describes, never on the group that holds it, because one group can hold several tables, each with its own shape. Short stored names stand in for longer working names. An application states each shape once and reuses it.
+**The conventions that give the domain its leverage.** A concept that needs both facts about itself and a collection of child records keeps its facts on a group and its records in a table beneath that group. Where the concept is itself one typed record that is better served as a group, that same arrangement is the record: the group is the record, its facts are the record's fields, and the places beneath it hold the record's longer, optional, or nested parts. Paths run from the root and nest in a way that reads like an outline of the application's concepts. A shape stamp sits on the table it describes, never on the group that holds it, because one group can hold several tables, each with its own shape. Short stored names stand in for longer working names. An application states each shape once and reuses it.
 
 ## 5. The behaviors
 
@@ -134,6 +138,8 @@ Today a group, once placed, cannot be removed through the domain. **Intended:** 
 
 *Giving typed records a home.*
 
+A typed record has two possible homes, and the application chooses the one the situation calls for. It may be kept as a row in a table, which suits a uniform collection of fixed-width records that are read by range or by condition. Or it may be kept as a group of its own, which suits a record that carries its own facts as attributes alongside parts that are variable in length, optional, or nested, such as an array of long text or a table of child records (5.4 and 5.5). The rest of this section describes the table as a home. The group as a home is described in 5.2 and 5.6, and the two are set side by side in 5.4.
+
 A table is created at a path from a declared shape, with an optional title and an optional choice of compression. The columns, their names, their kinds, and the widths of text columns are fixed when the table is created and cannot be changed in place afterward. Asking for a table that does not exist is a failure. Asking for a table "or creating it" returns the stored table unchanged when it exists, and creates it from the declared shape when it does not. The compression choice applies only when a table is created. A stored table keeps whatever compression it was created with. Today a table can have its records removed, but the table itself cannot be removed or moved through the domain. **Intended:** a table may be removed as a whole, as a deliberate change.
 
 **Agnostic or variable:** variable along the shape axis. The kinds of column are fixed by the domain. The columns are the application's.
@@ -142,21 +148,25 @@ A table is created at a path from a declared shape, with an optional title and a
 
 *Writing records and getting them back in the form people expect.*
 
-Records are added to the end of a table, one or many at a time, and are saved when the batch is complete. A text value is stored in the table's own form and is handed back as ordinary text. A column named in a record that the table does not have is a failure.
+A typed record is written, read, changed, and removed according to the home it was given (5.3). The paragraphs that follow describe table records first, and then group-backed records.
 
-Records are read in four ways: all of them, a range by position, only those that meet a condition, or as a stream in order. A read by range and a read by condition are alternatives. When a condition is given it decides which records are returned. Reading returns ordinary values, never storage artifacts, so text comes back as text and numbers as numbers. A stream resolves its path and condition when it is asked for, so a missing place or a malformed condition is a failure at that moment, and only the handing back of the records themselves is spread out over time. Today a stream of a record collection waits until its first record is asked for before it resolves its path. **Intended:** every stream, including a stream of a record collection, resolves its path and condition when it is asked for.
+Table records are added to the end of a table, one or many at a time, and are saved when the batch is complete. A text value is stored in the table's own form and is handed back as ordinary text. A column named in a record that the table does not have is a failure.
 
-Records are removed by condition, and the count removed is reported. Removal does not make the archive smaller. Records have no individual identity in the domain: the way to change a record today is to remove it and add its replacement, which puts the replacement at the end.
+Table records are read in four ways: all of them, a range by position, only those that meet a condition, or as a stream in order. A read by range and a read by condition are alternatives. When a condition is given it decides which records are returned. Reading returns ordinary values, never storage artifacts, so text comes back as text and numbers as numbers. A stream resolves its path and condition when it is asked for, so a missing place or a malformed condition is a failure at that moment, and only the handing back of the records themselves is spread out over time. Today a stream of a record collection waits until its first record is asked for before it resolves its path. **Intended:** every stream, including a stream of a record collection, resolves its path and condition when it is asked for.
 
-**Intended:** records that meet a condition may be edited in place, so that matching records are updated where they stand, without being removed and appended again, and the order of records is preserved. Editing in place stands alongside the current adding and removing, and does not replace them.
+Table records are removed by condition, and the count removed is reported. Removal does not make the archive smaller. Table records have no individual identity in the domain: the way to change a table record today is to remove it and add its replacement, which puts the replacement at the end.
 
-**Agnostic or variable:** variable along the lens axis. A read by range, by condition, and as a stream differ. The typing of values and the order of records are the same.
+**Intended:** table records that meet a condition may be edited in place, so that matching records are updated where they stand, without being removed and appended again, and the order of records is preserved. Editing in place stands alongside the current adding and removing, and does not replace them.
 
-### 5.5 Arrays: blocks of numbers
+A group-backed record is written by creating its group, when the group is not already there, and setting the record's fields as the group's own facts (5.2 and 5.6). The parts that do not belong in a fact, such as long text, the byte contents of a file, or a set of child records, are written as places beneath the group: an array or a table. It is read back by the path of its group, as place facts, and handed back as a typed record with ordinary values, while its child places are read by their own paths beneath it. It is changed by setting its facts again with new values, and, as intended, by replacing the contents of an array beneath it. Today a group-backed record cannot be removed as a whole, because its group, its attributes, and its child places cannot be removed through the domain, and a fact that is cleared can leave its old value behind (5.6). **Intended:** a group-backed record may be removed as a whole, together with its facts and everything beneath it, a cleared fact is removed with it, and an array beneath it may have its contents replaced (5.2, 5.5, and 5.6).
 
-*Keeping bulk numeric data beside the records that describe it.*
+**Agnostic or variable:** variable along the lens axis and the layout axis. A read by range, by condition, and as a stream differ, and so do the two homes of a record. The typing of values is the same for both homes.
 
-An array is created at a path from a block of numbers, with an optional title. Without compression it is stored plain. When compression is asked for, it is stored in a chunked form that can be compressed, so the choice to compress changes how the block is stored, not what it holds. An array can be asked for by path, and asking for one that does not exist is a failure. The domain creates and fetches arrays and does not today define changing or removing one after it has been created. **Intended:** an array may have its contents replaced, and an array may be removed, as a deliberate change.
+### 5.5 Arrays: numbers, file bytes, and long text
+
+*Keeping a sequence beside the records that describe it.*
+
+An array is created at a path from one sequence, with an optional title. The sequence may be a sequence of numbers laid out in one or more dimensions, the byte contents of a file, or variable-length long text. Long text kept in an array is stored at its own length, so it does not force needless padding into a fixed-width text column across every row of a table, including the rows of records that never use that field, even though space for the column would otherwise be allocated for every row. This is one reason a typed record with long text, or with parts that many records leave unused, may be kept as a group-backed record with an array beneath it (5.3 and 5.4). Without compression it is stored plain. When compression is asked for, it is stored in a chunked form that can be compressed, so the choice to compress changes how the sequence is stored, not what it holds. An array can be asked for by path, and asking for one that does not exist is a failure. The domain creates and fetches arrays and does not today define changing or removing one after it has been created. **Intended:** an array may have its contents replaced, and an array may be removed, as a deliberate change.
 
 **Agnostic or variable:** agnostic. Only the economy axis varies, through the compression choice.
 
@@ -271,29 +281,29 @@ flowchart LR
     R --> K[Compress and compact]
 ```
 
-- **Place and declare.** The archive is opened, groups are created, and each table is created from a declared shape.
-- **Record.** Facts are set on places and records are added to tables. Absent values are given their stand-ins.
+- **Place and declare.** The archive is opened, groups are created, and each table is created from a declared shape. A group may itself be the home of a typed record.
+- **Record.** Facts are set on places, records are added to tables, group-backed records are written as the facts of their groups, and arrays are written with numbers, file bytes, or long text. Absent values are given their stand-ins.
 - **Read.** Records and facts are read whole, by range, by condition, or as a stream. A missing archive reads as empty.
 - **Keep.** Indexes are created and refreshed, compression is chosen at creation, and the archive is compacted when removal has left space unused.
 - **Alongside.** Shape checks can be run at any time, and every failure is reported as one of the archive.
 
-Two compositions matter most. A place with its own facts and its child records composes place facts on a group with a record collection in a table beneath it, so one concept is stored across both and found through one path. A shape check composes the declared shape with the stored table and, when present, the shape stamp, and returns either nothing to report or a list of disagreements.
+Two compositions matter most. A place with its own facts and its child records composes place facts on a group with a record collection in a table beneath it, so one concept is stored across both and found through one path. When that concept is one typed record, the same composition is a group-backed record, and an array beneath the group may hold its long text or file bytes. A shape check composes the declared shape with the stored table and, when present, the shape stamp, and returns either nothing to report or a list of disagreements.
 
 ## 7. Relationships and cross-boundary rules
 
 ### 7.1 Containment
 
-An archive holds a tree of places. A group holds places. A table holds records, and a record holds one value for each of the table's columns. An array holds one block of numbers. Any place may carry any number of attributes. A table carries its shape stamp as one of its own attributes. A concept that needs both its own facts and a collection of child records keeps the facts on a group and the records in a table beneath it. The two are separate pieces of storage, found by the same path and by a path beneath it.
+An archive holds a tree of places. A group holds places, and may itself be one group-backed record. A table holds table records, and a table record holds one value for each of the table's columns. An array holds one sequence: numbers, the byte contents of a file, or long text. Any place may carry any number of attributes. A table carries its shape stamp as one of its own attributes. A concept that needs both its own facts and a collection of child records keeps the facts on a group and the records in a table beneath it. The two are separate pieces of storage, found by the same path and by a path beneath it.
 
 ### 7.2 What attaches to a place
 
-Title, attributes, shape stamp, indexes, compression, and the records or numbers it holds all attach to the place itself. A shape stamp attaches to the table, not to its parent group. This is deliberate: a group may hold several tables, each with its own shape, and a stamp on the group would mix their versions together and collide with the group's own unrelated facts. Whatever is true for a place at one depth is true at any depth.
+Title, attributes, shape stamp, indexes, compression, and the records or sequence it holds all attach to the place itself. A shape stamp attaches to the table, not to its parent group. This is deliberate: a group may hold several tables, each with its own shape, and a stamp on the group would mix their versions together and collide with the group's own unrelated facts. Whatever is true for a place at one depth is true at any depth.
 
 ### 7.3 Rules that keep references honest
 
 - A place named by a path must exist before it is read, or be created together with the thing placed there. Enclosing groups are created along with a new place.
 - A fact may be set or read only on a place that exists.
-- A record may be written only with the columns its table has.
+- A table record may be written only with the columns its table has.
 - An index may be created only on a column the table has, and only once.
 - An index may be refreshed only if it was created.
 - A shape check compares a declared shape with a stored table that exists.
@@ -319,6 +329,7 @@ Where the archive file physically sits and which software reads it is not this d
 ### 8.2 Varies per application
 
 - The layout of groups and paths.
+- Whether each kind of typed record is kept as table records or as group-backed records.
 - The columns, kinds, and text widths of each table, and the stored and working names of each fact.
 - Which fields and columns are optional.
 - Whether an operation is permitted to overwrite a stored table's shape, and whether it may make destructive changes.
@@ -327,7 +338,7 @@ Where the archive file physically sits and which software reads it is not this d
 
 ### 8.3 Entanglements, honestly stated
 
-- **No way to change a record in place, today.** A record can be added or removed, and nothing else. A change is a removal and an addition, which moves the record to the end. Where order matters, this matters. Editing matching records in place, preserving their order, is intended (5.4).
+- **No way to change a table record in place, today.** A table record can be added or removed, and nothing else. A change is a removal and an addition, which moves the record to the end. Where order matters, this matters. Editing matching records in place, preserving their order, is intended (5.4). A group-backed record is changed by setting its facts again, but today it cannot be removed as a whole (5.4).
 - **No way to remove or change a place, today.** Records can be removed from a table, but a group, a table, an array, or an attribute cannot be removed, and an array cannot be changed once created. The only ways to drop a whole table are the manual shape change in 5.7 and a rewrite of the archive. Removal and mutation across every kind of place and attribute are intended (5.2, 5.5, and 5.6).
 - **Absence means different things by kind, today.** An optional text can come back as no value. A left-out number comes back as zero and a left-out yes or no comes back as no, and these cannot be told apart from real values. An application that needs to know whether a number was recorded has to keep that fact itself. Declaring any column optional, with a presence indicator, is intended (5.8).
 - **A shape cannot move, today.** A table is fixed at creation. Changing its shape today is a manual, many-step rewrite that every application writes for itself, and one version of it, removing the old table before the new one is safely in place, can lose the table if it fails halfway. The deliberate, opt-in, crash-safe shape rewrite is intended (5.7): it runs only when the explicit shape-overwrite permission is given and the shapes actually differ, and it refuses lossy changes unless destructive changes are explicitly permitted.
@@ -346,7 +357,7 @@ Where the archive file physically sits and which software reads it is not this d
 - **Reads can take a writer's place, today.** Some reads open the archive as if to write, which keeps other readers from inspecting it at the same time. Reads that open the archive for reading only are intended (5.11).
 - **No concurrent writing, and no guard today.** Multi-read, single-write is the access model, but today it is kept by the application and by the platform, and this domain offers no locking of its own. The evidence for how the rule behaves comes from one family of operating systems. An archive-level writer guard that refuses an overlapping writer, and reports the conflict as a conflict, is intended (5.11).
 - **No concurrent form.** The domain offers only one-operation-after-another access. Offering a concurrent form would invite the very overlap that corrupts an archive.
-- **Collections and facts do not combine.** One concept that needs both a record collection and place facts keeps them as two separate pieces over the same archive. They cannot be one thing.
+- **Collections and facts do not combine.** One concept that needs both a record collection and place facts keeps them as two separate pieces over the same archive. They cannot be one thing, even when the group is itself a group-backed record and the pieces beneath it are its parts.
 - **The archive name ending matters only for reading.** Reading requires a recognized ending. Writing does not check it.
 
 ## 9. Boundaries
@@ -356,7 +367,8 @@ Where the archive file physically sits and which software reads it is not this d
 - Archives, their opening modes, and their closing.
 - Places: groups, tables, and arrays, with paths and titles.
 - Columns, column kinds, and declared shapes.
-- Records: adding, reading by all, range, condition, and stream, and removing by condition, with in-place editing of matching records as intended.
+- Records: table records and group-backed records, as the situation calls for; adding, reading by all, range, condition, and stream, and removing by condition, with in-place editing of matching records as intended; and writing and reading group-backed records as the facts of their groups and the places beneath them.
+- Arrays: sequences of numbers, the byte contents of files, and variable-length long text.
 - Attributes and place facts.
 - Shape checks, shape drift, enforcement, and shape stamps, with the deliberate, opt-in shape rewrite as intended.
 - Removing and mutating groups, tables, arrays, and attributes, as intended.
