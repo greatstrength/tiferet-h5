@@ -9,7 +9,7 @@ The vision statement says what the H5 domain is for. This document says how the 
 
 Sections of this document are numbered so that other documents can cite a specific claim by its number. This document never cites those other documents back.
 
-Some parts of the domain may be settled in analysis before they are in place. Parts marked **intended** describe how the domain should work, as agreed, and are not yet fully in place. At the time of writing nothing in this document is marked intended: every behavior here describes the domain as it works today, and the directions that analysis has surfaced are collected in 8.3 and Section 10 as open questions, not as agreements.
+Some parts of the domain may be settled in analysis before they are in place. Parts marked **intended** describe how the domain should work, as agreed, and are not yet fully in place. Every behavior here describes the domain as it works today unless it is marked **intended**. Four agreements are marked intended: a deliberate, opt-in rewrite of a stored table's shape (5.7), per-column declared optionality with a presence indicator (5.8), mutation and removal across every kind of place and fact, with in-place editing of records (5.2, 5.4, 5.5, and 5.6), and an archive-level writer guard for the multi-read, single-write access model (5.11). The directions that remain unsettled are collected in 8.3 and Section 10 as open questions, not as agreements.
 
 ## 2. The core domain, restated precisely
 
@@ -44,7 +44,7 @@ Everything else, such as addressing, writing records, recording facts, honoring 
 
 **Table** - a place that holds an ordered run of records, each with the same columns.
 
-**Column** - a named, typed slot in every record of a table. A column has a name and a kind, may have a default, and may have an explicit position.
+**Column** - a named, typed slot in every record of a table. A column has a name and a kind, may have a default, and may have an explicit position. **Intended:** a column of any kind may also be declared optional, meaning that a record may leave its value unrecorded.
 
 **Column kind** - the kind of value a column holds: text of a fixed width, a whole number, a decimal number, or a yes or no.
 
@@ -80,9 +80,17 @@ Everything else, such as addressing, writing records, recording facts, honoring 
 
 **Compaction** - rewriting the archive with only live data, so that space left by removed records is returned.
 
-**Absence stand-in** - the value stored in place of a left-out value. For an optional text it is the empty text. For a number it is zero. For a yes or no it is no.
+**Absence stand-in** - the value stored in place of a left-out value. Today, for an optional text it is the empty text. For a number it is zero. For a yes or no it is no.
 
-**Single writer** - the rule that at any moment at most one writer may change an archive, and that no reader may overlap with that writer.
+**Presence indicator** - **intended:** a companion mark kept beside the value of a column declared optional, recording whether the value was given at all, so that an unrecorded value is never confused with empty text, zero, or no.
+
+**Shape-overwrite permission** - **intended:** an explicit permission, given for one operation, to rewrite a stored table onto a different declared shape. Without it, a difference between the presented shape and the stored shape never changes the stored table.
+
+**Lossy shape change** - **intended:** a change of shape that can lose stored information, such as narrowing a text column, dropping a stored column that is no longer declared, or changing a column's kind. An additive shape change, such as adding a declared column or widening a text column, loses nothing.
+
+**Multi-read, single-write** - the archive access model: multiple readers may inspect an archive at the same time, while at most one writer may modify it at a time, and a writer does not share the archive with readers.
+
+**Writer guard** - **intended:** an archive-level check that refuses a writer that would overlap another writer, or a reader, instead of leaving that refusal to the application.
 
 **Archive failure** - any failure of the archive as storage, always reported as such with the original cause kept beside it.
 
@@ -118,13 +126,15 @@ Whether an archive exists can be asked without opening it, and asking never crea
 
 A group is created at a path, with an optional title. By default, any enclosing groups that do not yet exist are created along with it. A group can be asked for by path, and asking for one that does not exist is a failure. Whether a place exists at a path can be asked at any time. Creating a table or an array at a path likewise creates any enclosing groups that are missing, so placing data never needs a separate step to build its surroundings.
 
+Today a group, once placed, cannot be removed through the domain. **Intended:** a group may be removed, together with everything beneath it, as a deliberate change.
+
 **Agnostic or variable:** variable along the layout axis. The behaviors are the same for every application. The groups and paths differ for each archive.
 
 ### 5.3 Tables: declaring and creating
 
 *Giving typed records a home.*
 
-A table is created at a path from a declared shape, with an optional title and an optional choice of compression. The columns, their names, their kinds, and the widths of text columns are fixed when the table is created and cannot be changed in place afterward. Asking for a table that does not exist is a failure. Asking for a table "or creating it" returns the stored table unchanged when it exists, and creates it from the declared shape when it does not. The compression choice applies only when a table is created. A stored table keeps whatever compression it was created with.
+A table is created at a path from a declared shape, with an optional title and an optional choice of compression. The columns, their names, their kinds, and the widths of text columns are fixed when the table is created and cannot be changed in place afterward. Asking for a table that does not exist is a failure. Asking for a table "or creating it" returns the stored table unchanged when it exists, and creates it from the declared shape when it does not. The compression choice applies only when a table is created. A stored table keeps whatever compression it was created with. Today a table can have its records removed, but the table itself cannot be removed or moved through the domain. **Intended:** a table may be removed as a whole, as a deliberate change.
 
 **Agnostic or variable:** variable along the shape axis. The kinds of column are fixed by the domain. The columns are the application's.
 
@@ -136,7 +146,9 @@ Records are added to the end of a table, one or many at a time, and are saved wh
 
 Records are read in four ways: all of them, a range by position, only those that meet a condition, or as a stream in order. A read by range and a read by condition are alternatives. When a condition is given it decides which records are returned. Reading returns ordinary values, never storage artifacts, so text comes back as text and numbers as numbers. A stream resolves its path and condition when it is asked for, so a missing place or a malformed condition is a failure at that moment, and only the handing back of the records themselves is spread out over time.
 
-Records are removed by condition, and the count removed is reported. Removal does not make the archive smaller. Records have no individual identity in the domain: the way to change a record is to remove it and add its replacement, which puts the replacement at the end.
+Records are removed by condition, and the count removed is reported. Removal does not make the archive smaller. Records have no individual identity in the domain: the way to change a record today is to remove it and add its replacement, which puts the replacement at the end.
+
+**Intended:** records that meet a condition may be edited in place, so that matching records are updated where they stand, without being removed and appended again, and the order of records is preserved. Editing in place stands alongside the current adding and removing, and does not replace them.
 
 **Agnostic or variable:** variable along the lens axis. A read by range, by condition, and as a stream differ. The typing of values and the order of records are the same.
 
@@ -144,7 +156,7 @@ Records are removed by condition, and the count removed is reported. Removal doe
 
 *Keeping bulk numeric data beside the records that describe it.*
 
-An array is created at a path from a block of numbers, with an optional title. Without compression it is stored plain. When compression is asked for, it is stored in a chunked form that can be compressed, so the choice to compress changes how the block is stored, not what it holds. An array can be asked for by path, and asking for one that does not exist is a failure. The domain creates and fetches arrays and does not define changing one after it has been created.
+An array is created at a path from a block of numbers, with an optional title. Without compression it is stored plain. When compression is asked for, it is stored in a chunked form that can be compressed, so the choice to compress changes how the block is stored, not what it holds. An array can be asked for by path, and asking for one that does not exist is a failure. The domain creates and fetches arrays and does not today define changing or removing one after it has been created. **Intended:** an array may have its contents replaced, and an array may be removed, as a deliberate change.
 
 **Agnostic or variable:** agnostic. Only the economy axis varies, through the compression choice.
 
@@ -152,7 +164,7 @@ An array is created at a path from a block of numbers, with an optional title. W
 
 *Describing a place with small named facts.*
 
-An attribute is set on a place by name. One attribute can be read by name, or all of a place's own facts can be read together as place facts. The facts the archive keeps for itself, such as storage details and the place's title, are not part of a place's own facts and are never returned with them. Setting or reading a fact on a place that does not exist is a failure. Text comes back as text and numbers as ordinary numbers.
+An attribute is set on a place by name. One attribute can be read by name, or all of a place's own facts can be read together as place facts. The facts the archive keeps for itself, such as storage details and the place's title, are not part of a place's own facts and are never returned with them. Setting or reading a fact on a place that does not exist is a failure. Text comes back as text and numbers as ordinary numbers. An attribute can be set again with a new value, but today it cannot be removed. **Intended:** an attribute may be removed from a place, as a table may be removed.
 
 **Agnostic or variable:** agnostic. What the facts say is the application's. How they are kept and read is the same everywhere.
 
@@ -166,9 +178,15 @@ Enforcement is separate and is something the application asks for. When it is as
 
 A shape stamp is written on the table's own place at the time the table is first created through the collection path. Tables created some other way may carry no stamp, and nothing demands that they do.
 
-A stored table cannot change shape in place. When its shape must change, the way to do it today is to read every record under the old shape, create a new table under the new shape beside it, write each record into the new one, remove the old table, put the new one in its place, and stamp it. No helper carries this out.
+A stored table cannot change shape in place. When its shape must change, the way to do it today is for the application to read every record under the old shape, create a new table under the new shape beside it, write each record into the new one, remove the old table, put the new one in its place, and stamp it. Nothing in the domain carries this out, and one version of it, removing the old table before the new one is safely in place, can lose the table if it fails halfway.
 
-**Agnostic or variable:** agnostic. The disagreements the check can find, and the rule that enforcing is opt-in, are the same for every table. The shapes themselves are the application's.
+**Intended: the deliberate, opt-in shape rewrite.** Changing the stored shape of an existing table is a deliberate requirement of the customer or developer, never something that happens silently during an ordinary read or write of data. A rewrite is triggered only when both of two conditions hold: the operation is given the explicit shape-overwrite permission, and the presented shape actually differs from the stored table's shape. If the permission is not given, the stored table is left as it is, whatever drift exists. If the permission is given but the shapes agree, nothing is rewritten.
+
+When a rewrite is triggered, it runs on the write path only, because reads never rewrite, and it is crash-safe. It stages a new table with the declared shape beside the stored one. It copies every existing record into the new table, filling any added column from its default. It keeps the original table as a backup until the copy has been verified for matching records and for its storage settings, such as compression and indexes. Only then does it swap the new table into the original's place, stamp it, and remove the backup. If anything fails before the swap, the original table is still there.
+
+Additive changes, such as adding a declared column or widening a text column, proceed under the shape-overwrite permission alone. Lossy changes, such as narrowing a text column, dropping a stored column that is no longer declared, or changing a column's kind, are refused unless the operation also explicitly permits destructive changes.
+
+**Agnostic or variable:** agnostic. The disagreements the check can find, the rule that enforcing is opt-in, and the intended rule that a rewrite happens only by explicit permission are the same for every table. The shapes themselves are the application's.
 
 ### 5.8 Absence: stand-ins and stored names
 
@@ -176,13 +194,15 @@ A stored table cannot change shape in place. When its shape must change, the way
 
 An archive cannot store "no value" in a text column or in an attribute. For an optional text, the domain agrees on one stand-in: the empty text. A field that is declared as optional is stored as the empty text when it has no value, and a stored empty text is read back as no value. A field that is not declared as optional is stored the same way but comes back as an empty text, not as no value. When a record collection or place facts are described in the application's own terms, the no-value is preserved right up to the moment of storage and restored right after reading.
 
-Numbers and yes or no values have no such rule. A left-out number is stored as zero and a left-out yes or no is stored as no, and they are read back as those values.
+Numbers and yes or no values have no such rule today. A left-out number is stored as zero and a left-out yes or no is stored as no, and they are read back as those values, indistinguishable from a recorded zero or no.
+
+**Intended: declared optionality for every kind of column.** Any column, whether text, a whole number, a decimal number, or a yes or no, may be declared optional. A column declared optional carries a presence indicator beside its value. When a record leaves that column unrecorded, the presence indicator records the absence, and the value is read back as no value. When a value was recorded, it is read back as itself, even if it is empty text, zero, or no. A column not declared optional always holds a value. This replaces today's boundary, under which only optional text has an absence stand-in and numbers and yes or no values cannot tell an unrecorded value from a recorded one.
 
 A fact or a column can be known to the archive by a short stored name and to the application by a longer working name. Either name is accepted when reading it back. Declarations of optional fields always use the working name.
 
 When a stored record or a set of place facts lacks a field entirely, the field is not invented. The field's own default stands.
 
-**Agnostic or variable:** agnostic. The stand-ins are fixed by the domain. Which fields are optional is the application's choice.
+**Agnostic or variable:** agnostic. The stand-ins, and the intended presence indicator, are fixed by the domain. Which fields or columns are optional is the application's choice.
 
 ### 5.9 Indexes: speeding up conditions
 
@@ -204,11 +224,13 @@ Removing records never returns space. Compaction rewrites the whole archive with
 
 **Agnostic or variable:** variable along the economy axis. What to compress and when to compact is the application's choice. The mechanics are the same.
 
-### 5.11 Safety: one writer, honest failures
+### 5.11 Safety: multi-read, single-write, and honest failures
 
-*Making sure the archive never fails quietly.*
+*Making sure the archive is shared safely and never fails quietly.*
 
-At most one writer may change an archive at a time, and no reader may overlap that writer. Any number of readers may read together when nobody is writing. The domain provides no locking of its own, and the surrounding platform's locking is unreliable on some systems, notably network file systems, so an application that needs several writers must make one writer the owner of the archive and have the others go through it. The domain has no concurrent form of its own: access is one operation after another, and an application that wants concurrency must keep every operation short and self-contained, and never hold one open archive across several tasks at once.
+The archive access model is **multi-read, single-write**: multiple concurrent readers may inspect an archive at the same time, while at most one writer may modify it at a time, and no reader shares the archive with that writer. Today the domain provides no locking of its own, and the surrounding platform's locking is unreliable on some systems, notably network file systems, so an application that needs several writers must make one writer the owner of the archive and have the others go through it. **Intended: the archive-level writer guard.** The domain checks each attempt to open an archive for writing and refuses it cleanly, as a failure of the archive, when another writer already holds it, or when the archive is held for reading by a reader that the writer would overlap. Readers are likewise refused while a writer holds the archive. The guard keeps the multi-read, single-write model enforced by the domain, so an overlapping writer is refused rather than relying solely on the discipline of the host application.
+
+The domain has no concurrent form of its own: access is one operation after another, and an application that wants concurrency must keep every operation short and self-contained, and never hold one open archive across several tasks at once.
 
 Every failure of the archive is reported as a failure of the archive, not as a failure of the application's own rules, with the original cause kept beside it. Failures are specific: the archive is absent, has the wrong name ending, is opened in an unknown mode, is already open, is not yet open, a place is missing, a group or table could not be created, a read or a condition could not be carried out, a write or a removal or the creation of an array failed, a shape disagrees, an index could not be made or refreshed, or compaction failed. A failure that has nothing to do with the archive is never relabeled as one.
 
@@ -271,7 +293,7 @@ Title, attributes, shape stamp, indexes, compression, and the records or numbers
 
 ### 7.4 What does not cross a boundary
 
-Where the archive file physically sits and which software reads it is not this domain's concern. The meaning of the values in a table is not this domain's concern. Which application may open the archive, and in which mode, is decided outside. The shapes the application declares belong to the application and are only checked here. The single-writer rule is stated here and has to be kept by the application.
+Where the archive file physically sits and which software reads it is not this domain's concern. The meaning of the values in a table is not this domain's concern. Which application may open the archive, and in which mode, is decided outside. The shapes the application declares belong to the application and are only checked here. The multi-read, single-write model is stated here and, today, has to be kept by the application; the intended writer guard brings its enforcement into the domain.
 
 ## 8. The agnostic core and the variable edge
 
@@ -279,33 +301,35 @@ Where the archive file physically sits and which software reads it is not this d
 
 - Addressing: the path, the creation of enclosing groups, and the existence question.
 - Typing: the column kinds, and the return of ordinary values from stored ones.
-- Absence: the stand-ins and the restoration of no value for declared optional text.
+- Absence: the stand-ins and the restoration of no value for declared optional text, and, as intended, the presence indicator for any column declared optional.
 - Checking: what counts as shape drift, the shape stamp, and the rule that enforcing is opt-in.
+- Changing: the intended deliberate, opt-in shape rewrite, with its rule that it runs only under explicit permission and only when the shapes differ.
 - The empty read and the strict read for missing archives.
 - Indexing rules, compression choice at creation, and compaction.
-- The single-writer rule and the honest reporting of failure.
+- The multi-read, single-write access model, the intended writer guard, and the honest reporting of failure.
 
 ### 8.2 Varies per application
 
 - The layout of groups and paths.
 - The columns, kinds, and text widths of each table, and the stored and working names of each fact.
-- Which fields are optional.
+- Which fields and columns are optional.
+- Whether an operation is permitted to overwrite a stored table's shape, and whether it may make destructive changes.
 - Which columns are indexed, which data is compressed, and when the archive is compacted.
-- How an application arranges to have a single writer.
+- How an application arranges, today, to keep to multi-read, single-write.
 
 ### 8.3 Entanglements, honestly stated
 
-- **No way to change a record in place.** A record can be added or removed, and nothing else. A change is a removal and an addition, which moves the record to the end. Where order matters, this matters.
-- **No way to remove a place.** Records can be removed from a table, but a group, a table, an array, or an attribute cannot be removed. The only ways to drop a whole table are the manual shape change in 5.7 and a rewrite of the archive.
-- **Absence means different things by kind.** An optional text can come back as no value. A left-out number comes back as zero and a left-out yes or no comes back as no, and these cannot be told apart from real values. An application that needs to know whether a number was recorded has to keep that fact itself.
-- **A shape cannot move.** A table is fixed at creation. Changing its shape today is a manual, many-step rewrite that every application writes for itself, and one version of it, removing the old table before the new one is safely in place, can lose the table if it fails halfway. A careful, optional, crash-safe way of rewriting a table onto its current declared shape has been proposed, with changes that lose information refused unless an application explicitly allows them, but it is not agreed and is not described here as part of the domain. Whether the domain should offer such a rewrite, and on which kinds of drift, is open.
+- **No way to change a record in place, today.** A record can be added or removed, and nothing else. A change is a removal and an addition, which moves the record to the end. Where order matters, this matters. Editing matching records in place, preserving their order, is intended (5.4).
+- **No way to remove or change a place, today.** Records can be removed from a table, but a group, a table, an array, or an attribute cannot be removed, and an array cannot be changed once created. The only ways to drop a whole table are the manual shape change in 5.7 and a rewrite of the archive. Removal and mutation across every kind of place and attribute are intended (5.2, 5.5, and 5.6).
+- **Absence means different things by kind, today.** An optional text can come back as no value. A left-out number comes back as zero and a left-out yes or no comes back as no, and these cannot be told apart from real values. An application that needs to know whether a number was recorded has to keep that fact itself. Declaring any column optional, with a presence indicator, is intended (5.8).
+- **A shape cannot move, today.** A table is fixed at creation. Changing its shape today is a manual, many-step rewrite that every application writes for itself, and one version of it, removing the old table before the new one is safely in place, can lose the table if it fails halfway. The deliberate, opt-in, crash-safe shape rewrite is intended (5.7): it runs only when the explicit shape-overwrite permission is given and the shapes actually differ, and it refuses lossy changes unless destructive changes are explicitly permitted.
 - **The shape check is optional, so drift can sit unseen.** A table behind its declared shape is returned as it is. The stamp is written only when a table is created through the collection path, and a stale stamp with matching columns is a different matter from a column that has drifted.
 - **Two ways to describe a shape.** An application can describe a table's columns as a plain description, or declare them in the form that actually creates the table. Only the second one is acted on. The first is informational, and nothing keeps the two in step.
 - **Text widths are part of the shape.** Widening a text column is a shape change like any other, and a stored width that is wider than declared is drift too, not a harmless surplus.
 - **Space is not returned by removal.** Only compaction returns it, and compaction costs in proportion to the whole archive.
 - **Indexes go stale quietly.** Adding records does not refresh an index. The application must do it, and nothing reminds it to.
 - **Compression is fixed at creation.** A stored table keeps its compression until a compaction is asked to change it. Plain arrays cannot be compressed at all, so asking for compression changes the kind of storage that is used.
-- **No concurrent writing.** One writer at a time is a rule of the platform and not something this domain can enforce. No locking is offered, and the evidence for how the rule behaves comes from one family of operating systems.
+- **No concurrent writing, and no guard today.** Multi-read, single-write is the access model, but today it is kept by the application and by the platform, and this domain offers no locking of its own. The evidence for how the rule behaves comes from one family of operating systems. An archive-level writer guard that refuses an overlapping writer is intended (5.11).
 - **No concurrent form.** The domain offers only one-operation-after-another access. Offering a concurrent form would invite the very overlap that corrupts an archive.
 - **Collections and facts do not combine.** One concept that needs both a record collection and place facts keeps them as two separate pieces over the same archive. They cannot be one thing.
 - **The archive name ending matters only for reading.** Reading requires a recognized ending. Writing does not check it.
@@ -317,10 +341,12 @@ Where the archive file physically sits and which software reads it is not this d
 - Archives, their opening modes, and their closing.
 - Places: groups, tables, and arrays, with paths and titles.
 - Columns, column kinds, and declared shapes.
-- Records: adding, reading by all, range, condition, and stream, and removing by condition.
+- Records: adding, reading by all, range, condition, and stream, and removing by condition, with in-place editing of matching records as intended.
 - Attributes and place facts.
-- Shape checks, shape drift, enforcement, and shape stamps.
-- Absence stand-ins and stored names.
+- Shape checks, shape drift, enforcement, and shape stamps, with the deliberate, opt-in shape rewrite as intended.
+- Removing and mutating groups, tables, arrays, and attributes, as intended.
+- Absence stand-ins and stored names, with per-column declared optionality and the presence indicator as intended.
+- The multi-read, single-write access model, with the archive-level writer guard as intended.
 - Indexes, compression, and compaction.
 - The empty read and the strict read for missing archives.
 - Honest failure reporting.
@@ -329,19 +355,14 @@ Where the archive file physically sits and which software reads it is not this d
 
 - **What the data means** - owned by the application that uses the archive.
 - **Rules between records, such as uniqueness or relations** - owned by the application that uses the archive.
-- **Several writers at once** - owned by the application, which must arrange a single owner for the archive.
-- **A general engine for moving data from one shape to another** - not part of the domain today.
+- **Several writers at once** - refused; today the application must arrange a single owner for the archive, and the intended writer guard refuses an overlapping writer from within the domain.
+- **A general engine for moving data from one shape to another** - not part of the domain. The intended shape rewrite only brings a stored table onto the shape the application declares for it, and only when explicitly permitted.
 - **Showing, publishing, or transmitting data** - owned by the application that uses the archive.
 - **Where the archive physically lives and how it is made available to readers** - owned by the platform it runs on.
 
 ## 10. Where this leads
 
-Each item is a direction the analysis implies and is a candidate for its own proposal. None is agreed.
+The four directions that have been settled are now marked **intended** where they are described: the deliberate, opt-in shape rewrite (5.7), removing and mutating every kind of place and attribute, together with in-place editing of records (5.2, 5.4, 5.5, and 5.6), declared optionality with a presence indicator for every kind of column (5.8), and the archive-level writer guard (5.11). The items below remain directions the analysis implies and are candidates for their own proposals. None of them is agreed.
 
-1. **A careful, optional shape rewrite** - an opt-in way to move a stored table onto its current declared shape without ever losing the table if something fails, with the classes of drift that may be rewritten, the ones that need explicit permission, and the ones that are always refused (5.7 and 8.3).
-2. **Removing places** - a way to remove a group, a table, an array, or an attribute without rewriting the archive (8.3).
-3. **Changing a record in place** - a way to replace a record without moving it to the end, if order matters to applications (5.4 and 8.3).
-4. **One meaning for absence across kinds** - whether numbers and yes or no values should be able to come back as no value, as optional text can (5.8 and 8.3).
-5. **One way to describe a shape** - reconciling the plain description and the declared form so that only one has to be stated (8.3).
-6. **A guard for the single writer** - a way for the archive to refuse an overlapping writer instead of leaving it to the application (5.11 and 8.3).
-7. **Rewriting very large tables** - changing a shape or compression for tables too large to hold at once (5.7 and 5.10).
+1. **One way to describe a shape** - reconciling the plain description and the declared form so that only one has to be stated (8.3).
+2. **Rewriting very large tables** - changing a shape or compression for tables too large to hold at once, including how the intended shape rewrite copies a table that cannot be held at once (5.7 and 5.10).
